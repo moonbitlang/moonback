@@ -270,7 +270,7 @@ fn normalize_catch_all(path : StringView) -> StringView {
   if !path.contains("//") {
     return path
   }
-  let builder = StringBuilder(size_hint=end)
+  let builder = StringBuilder(capacity=end)
   let mut start = 0
   for i in 0..<end {
     if path.code_unit_at(i) == 47 {
