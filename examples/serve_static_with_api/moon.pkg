@@ -1,5 +1,4 @@
 import {
-  "moonbitlang/async",
   "moonbitlang/async/stdio",
   "moonbitlang/moonback",
   "moonbitlang/moonback/middlewares/unstable_static",
