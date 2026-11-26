@@ -146,6 +146,7 @@ pub fn Request::cookie(Self) -> Map[String, String]
 pub fn Request::ip(Self) -> StringView?
 pub fn Request::ips(Self) -> ArrayView[StringView]
 pub fn Request::query(Self) -> QueryParams
+pub fn Request::route_template(Self) -> StringView?
 
 type RequestBody
 pub async fn RequestBody::binary(Self) -> Bytes
