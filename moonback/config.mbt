@@ -33,7 +33,7 @@ pub fn Config::Config(
     stop_timeout,
     trust_proxy,
     custom: match custom {
-      None => @immut/sorted_map.SortedMap::new()
+      None => @immut/sorted_map.SortedMap::empty()
       Some(entries) => SortedMap(entries.map(it => (it.key, it.value)))
     },
   }
