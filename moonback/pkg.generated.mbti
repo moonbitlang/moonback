@@ -2,10 +2,10 @@
 package "moonbitlang/moonback"
 
 import {
-  "moonbitlang/async/http",
-  "moonbitlang/async/io",
-  "moonbitlang/async/socket",
-  "moonbitlang/async/websocket",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/async/websocket",
   "moonbitlang/core/json",
 }
 
@@ -150,7 +150,7 @@ pub fn Request::query(Self) -> QueryParams
 type RequestBody
 pub async fn RequestBody::binary(Self) -> Bytes
 pub async fn RequestBody::json(Self) -> @json.Json
-pub fn RequestBody::reader(Self, no_buffer? : Bool) -> &@io.Reader raise
+pub fn RequestBody::reader(Self, no_buffer? : Bool) -> &@io.BinaryReader raise
 pub async fn RequestBody::text(Self) -> String
 
 pub(all) struct Responder(async (Int32, Headers) -> &WriteFlusher)
@@ -192,7 +192,7 @@ pub trait ToHeaders {
 pub impl ToHeaders for Array[(String, String)]
 pub impl ToHeaders for Map[String, String]
 
-pub(open) trait WriteFlusher : @io.Writer + Flusher {
+pub(open) trait WriteFlusher : @io.BinaryWriter + Flusher {
 }
 
 pub trait WriteToHtmlBuilder {
