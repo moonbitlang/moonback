@@ -1,5 +1,5 @@
 ///|
-async fn http_get_text(port : Int32, path : String) -> (Int32, String) {
+async fn http_get_text(port : UInt16, path : String) -> (Int32, String) {
   let (response, body) = @http.get("http://127.0.0.1:\{port}\{path}")
   (response.code, body.text())
 }
@@ -24,7 +24,7 @@ async test "mounted app receives slash-prefixed paths" {
     let server = listen(port=0)
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
-    let port = server.addr.port()
+    let port = server.local_addr().port
     @test.assert_eq(http_get_text(port, "/assets"), (200, "root:/"))
     @test.assert_eq(http_get_text(port, "/assets/"), (200, "root:/"))
     @test.assert_eq(
@@ -52,7 +52,7 @@ async test "root mounted app receives original absolute paths" {
     let server = listen(port=0)
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
-    let port = server.addr.port()
+    let port = server.local_addr().port
     @test.assert_eq(http_get_text(port, "/"), (200, "root:/"))
     @test.assert_eq(http_get_text(port, "/repo"), (200, "repo:/repo"))
   })
@@ -81,7 +81,7 @@ async test "static mount takes priority over root mount" {
     let server = listen(port=0)
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
-    let port = server.addr.port()
+    let port = server.local_addr().port
     @test.assert_eq(
       http_get_text(port, "/assets/app.css"),
       (200, "asset:/app.css"),
@@ -116,7 +116,7 @@ async test "mounted app errors propagate to parent middleware by default" {
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
     @test.assert_eq(
-      http_get_text(server.addr.port(), "/api/fail"),
+      http_get_text(server.local_addr().port, "/api/fail"),
       (502, "caught by parent"),
     )
   })
@@ -162,7 +162,7 @@ async test "mounted app middleware can handle errors before propagation" {
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
     @test.assert_eq(
-      http_get_text(server.addr.port(), "/api/fail"),
+      http_get_text(server.local_addr().port, "/api/fail"),
       (409, "caught by child"),
     )
   })
@@ -194,7 +194,10 @@ async test "mounted app can isolate errors from parent middleware" {
     let server = listen(port=0)
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
-    @test.assert_eq(http_get_text(server.addr.port(), "/api/fail"), (500, ""))
+    @test.assert_eq(
+      http_get_text(server.local_addr().port, "/api/fail"),
+      (500, ""),
+    )
   })
 }
 
@@ -215,7 +218,7 @@ async test "propagated error does not replace a committed response" {
     let task = group.spawn(() => app.serve(server))
     defer task.cancel()
     @test.assert_eq(
-      http_get_text(server.addr.port(), "/api/fail"),
+      http_get_text(server.local_addr().port, "/api/fail"),
       (202, "started"),
     )
   })

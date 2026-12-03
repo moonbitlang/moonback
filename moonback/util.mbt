@@ -1,6 +1,6 @@
 ///|
 /// A writer that also supports flushing buffered output.
-pub(open) trait WriteFlusher: @io.Writer + Flusher {}
+pub(open) trait WriteFlusher: @io.BinaryWriter + Flusher {}
 
 ///|
 /// Flushes buffered output to the underlying transport.
@@ -9,7 +9,7 @@ pub(open) trait Flusher {
 }
 
 ///|
-pub extend &WriteFlusher with @io.Writer::{write_once, write, write_reader}
+pub extend &WriteFlusher with @io.BinaryWriter::{write, write_reader}
 
 ///|
 pub extend &WriteFlusher with Flusher::{flush}
@@ -27,7 +27,7 @@ pub extend &WriteFlusher with Flusher::{flush}
 ///
 /// If the port of `host` is zero, the server will be bound to a random port,
 /// assigned by the operating system.
-/// The actual listen address can be retrieved via `.addr()`.
+/// The actual listen address can be retrieved via `.local_addr()`.
 ///
 /// If `reuse_addr` is `true` (`true` by default),
 /// the `SO_REUSEADDR` option will be enabled on the server,

@@ -11,7 +11,7 @@ async fn expect_task_cancelled(task : @async.Task[Unit]) -> Unit {
 ///|
 async test "request cancellation bypasses error handlers and runs cleanup" {
   let started = @async.Semaphore(1, initial_value=0)
-  let blocked = @async.CondVar::Cond()
+  let blocked = @async.Cond()
   let statuses : Array[Int32] = []
   let mut cleaned_up = false
   let mut error_cleanup = false
@@ -58,7 +58,7 @@ async test "request cancellation bypasses error handlers and runs cleanup" {
         req,
         Responder((status, _headers) => {
           statuses.push(status)
-          NoopWriteFlusher::{ }
+          NoopWriteFlusher::{ controller: @io.BinaryWriterController(), }
         }),
       )
       returned = true
@@ -91,7 +91,7 @@ async test "waiting for a cancelled child is an ordinary handler error" {
 
 ///|
 async test "cancelled connection IO is unusable but not a client disconnect" {
-  with_tracked_server_connection(conn => {
+  with_tracked_server_connection((conn, _client) => {
     let mut closed = false
     let _unsubscribe = conn.on_close(() => closed = true)
     let result = @async.with_timeout_opt(20, () => conn.read_request())
@@ -129,7 +129,7 @@ async test "serve lets in-flight requests finish during graceful shutdown" {
       let serve_task = group.spawn(() => app.serve(server))
       let request = group.spawn(() => {
         let (response, body) = @http.get(
-          "http://127.0.0.1:\{server.addr.port()}/",
+          "http://127.0.0.1:\{server.local_addr().port}/",
         )
         (response.code, body.text())
       })
@@ -173,10 +173,10 @@ async test "serve cancels unfinished requests at the shutdown deadline" {
         let serve_task = group.spawn(() => app.serve(server))
         let client = @socket.Tcp::connect_to_host(
           "127.0.0.1",
-          port=server.addr.port(),
+          port=server.local_addr().port,
         )
         defer client.close()
-        client.write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        client.write(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
         @async.with_timeout(1000, () => started.acquire())
         serve_task.cancel()
         expect_task_cancelled(serve_task)
@@ -200,7 +200,7 @@ impl Listener for ObservedListener with fn accept(self) {
   self.accepting.release()
   let connection = self.server.accept()
   self.accepted.release()
-  connection
+  (connection, connection.remote_addr())
 }
 
 ///|
@@ -257,24 +257,24 @@ async test "serve closes accepted connections waiting for a connection slot" {
       let serve_task = group.spawn(() => app.serve(listener))
       let client = @socket.Tcp::connect_to_host(
         "127.0.0.1",
-        port=listener.server.addr.port(),
+        port=listener.server.local_addr().port,
       )
       defer client.close()
-      client.write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+      client.write(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
       started.acquire()
       listener.accepted.acquire()
       let pending = @socket.Tcp::connect_to_host(
         "127.0.0.1",
-        port=listener.server.addr.port(),
+        port=listener.server.local_addr().port,
       )
       defer pending.close()
       listener.accepted.acquire()
       serve_task.cancel()
       expect_task_cancelled(serve_task)
-      let body = pending.read_all().binary() catch {
-          @io.ReaderClosed | @os_error.OSError(_) => b""
-          err => raise err
-        }
+      let body = pending.read_all() catch {
+        @io.ReaderError::TransportError(@os_error.OsError(_, ..), ..) => b""
+        err => raise err
+      }
       @test.assert_eq(body, b"")
     })
   })
@@ -305,7 +305,7 @@ async test "serve cancels upgraded websocket handlers at the shutdown deadline" 
       let server = listen(port=0)
       let serve_task = group.spawn(() => app.serve(server))
       let websocket = @websocket.connect(
-        "ws://127.0.0.1:\{server.addr.port()}/ws",
+        "ws://127.0.0.1:\{server.local_addr().port}/ws",
       )
       defer websocket.close()
       started.acquire()
@@ -320,7 +320,7 @@ async test "serve cancels upgraded websocket handlers at the shutdown deadline" 
 async test "cancel_on_shutdown closes connections before a response starts" {
   for max_connections in [None, Some(1)] {
     let started = @async.Semaphore(1, initial_value=0)
-    let blocked = @async.CondVar::Cond()
+    let blocked = @async.Cond()
     let mut cancelled = false
     let mut error_cleanup = false
     let mut caught = false
@@ -364,17 +364,17 @@ async test "cancel_on_shutdown closes connections before a response starts" {
         let serve_task = group.spawn(() => app.serve(server))
         let client = @socket.Tcp::connect_to_host(
           "127.0.0.1",
-          port=server.addr.port(),
+          port=server.local_addr().port,
         )
         defer client.close()
-        client.write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        client.write(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
         started.acquire()
         serve_task.cancel()
         expect_task_cancelled(serve_task)
-        let response = client.read_all().binary() catch {
-            @io.ReaderClosed | @os_error.OSError(_) => b""
-            err => raise err
-          }
+        let response = client.read_all() catch {
+          @io.ReaderError::TransportError(@os_error.OsError(_, ..), ..) => b""
+          err => raise err
+        }
         @test.assert_eq(response, b"")
       })
     })
@@ -388,7 +388,7 @@ async test "cancel_on_shutdown closes connections before a response starts" {
 ///|
 async test "cancel_on_shutdown does not finish an interrupted chunked response" {
   let started = @async.Semaphore(1, initial_value=0)
-  let blocked = @async.CondVar::Cond()
+  let blocked = @async.Cond()
   let mut cancelled = false
   let app = App(
     ctx => {
@@ -399,7 +399,7 @@ async test "cancel_on_shutdown does not finish an interrupted chunked response" 
             cancelled = @async.is_being_cancelled()
           }
           let writer = res.respond(headers={ "Transfer-Encoding": "chunked" })
-          writer.write("partial")
+          writer.write(b"partial")
           writer.flush()
           started.release()
           blocked.wait()
@@ -415,14 +415,14 @@ async test "cancel_on_shutdown does not finish an interrupted chunked response" 
       let serve_task = group.spawn(() => app.serve(server))
       let client = @socket.Tcp::connect_to_host(
         "127.0.0.1",
-        port=server.addr.port(),
+        port=server.local_addr().port,
       )
       defer client.close()
-      client.write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+      client.write(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
       started.acquire()
       serve_task.cancel()
       expect_task_cancelled(serve_task)
-      let response = client.read_all().text()
+      let response = @utf8.decode(client.read_all())
       assert_true(response.contains("partial"))
       assert_false(response.has_suffix("0\r\n\r\n"))
     })
@@ -433,7 +433,7 @@ async test "cancel_on_shutdown does not finish an interrupted chunked response" 
 ///|
 async test "cancel_on_shutdown cancels websocket handlers before the deadline" {
   let started = @async.Semaphore(1, initial_value=0)
-  let blocked = @async.CondVar::Cond()
+  let blocked = @async.Cond()
   let mut cancelled = false
   let app = App(
     ctx => {
@@ -458,7 +458,7 @@ async test "cancel_on_shutdown cancels websocket handlers before the deadline" {
       let server = listen(port=0)
       let serve_task = group.spawn(() => app.serve(server))
       let websocket = @websocket.connect(
-        "ws://127.0.0.1:\{server.addr.port()}/ws",
+        "ws://127.0.0.1:\{server.local_addr().port}/ws",
       )
       defer websocket.close()
       started.acquire()

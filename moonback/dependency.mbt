@@ -15,7 +15,8 @@ fn[T] AppInst::provide_dependency(
   let name = key.name()
   match self.dependencies.get(key.val) {
     Some(_) => raise DuplicateDependency(name~)
-    None => self.dependencies = self.dependencies.insert(key.val, (key.box)(value))
+    None =>
+      self.dependencies = self.dependencies.insert(key.val, (key.box)(value))
   }
 }
 

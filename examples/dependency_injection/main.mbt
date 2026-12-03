@@ -43,7 +43,7 @@ async fn main {
   let app = @moonback.App(root_module())
   defer app.close()
   let server = @moonback.listen(port=3000)
-  println("Server listening on \{server.addr}")
+  println("Server listening on \{server.local_addr()}")
   println("GET http://127.0.0.1:3000/")
   app.serve(server)
 }

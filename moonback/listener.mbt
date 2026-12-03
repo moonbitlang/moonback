@@ -18,7 +18,8 @@ pub(open) trait Listener {
 
 ///|
 pub impl Listener for @http.Server with fn accept(self) {
-  self.accept()
+  let conn = self.accept()
+  (conn, conn.remote_addr())
 }
 
 ///|

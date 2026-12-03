@@ -14,16 +14,16 @@ explicitly experimental.
 
 ## Install
 
-Add MoonBack to your `moon.mod`:
+This checkout uses the `moonbitlang/core/async` packages bundled with MoonBit
+1.0.0-rc1. Run the examples from the repository workspace so they use the local
+MoonBack module.
 
-```moonbit
-import {
-  "moonbitlang/async@0.22.5",
-  "moonbitlang/moonback@0.8.9",
-}
-
-preferred_target = "native"
+```bash
+moon run examples/dependency_injection
 ```
+
+See the [installation guide](moonback/README.md#installation) to use this
+checkout in another app.
 
 ## Migrating from `hackwaly/moonback`
 
