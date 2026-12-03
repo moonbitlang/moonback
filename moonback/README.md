@@ -22,7 +22,7 @@ module-scoped dependency injection.
 
 ## Installation
 
-This checkout uses the `moonbitlang/core/async` packages bundled with MoonBit
+MoonBack 0.9.0 uses the `moonbitlang/core/async` packages bundled with MoonBit
 1.0.0-rc1. The included examples use the local MoonBack module through
 `moon.work`. To use this checkout in an app, include the app and the local
 `moonback/` module as members in the same `moon.work`, and declare MoonBack in
@@ -30,7 +30,7 @@ the app's `moon.mod`.
 
 ```moonbit
 import {
-  "moonbitlang/moonback@0.8.11",
+  "moonbitlang/moonback@0.9.0",
 }
 
 preferred_target = "native"
