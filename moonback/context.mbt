@@ -20,7 +20,7 @@ fn Context::new(app : App, conn_info : ConnectionInfo) -> Context {
     app,
     committed: false,
     conn_info,
-    userdata: @immut/sorted_map.SortedMap::new(),
+    userdata: @immut/sorted_map.SortedMap::empty(),
   }
 }
 
@@ -48,7 +48,7 @@ pub fn[T] Context::set_userdata(
   key : TypedKey[T],
   val : T,
 ) -> Unit {
-  self.userdata = self.userdata.add(key.val, (key.box)(val))
+  self.userdata = self.userdata.insert(key.val, (key.box)(val))
 }
 
 ///|

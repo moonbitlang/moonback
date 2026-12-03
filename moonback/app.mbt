@@ -22,7 +22,7 @@ async fn AppInst::init(root : Module, config : Config) -> AppInst {
     router: Router::new(),
     middlewares: [],
     close_hook: [],
-    dependencies: @immut/sorted_map.SortedMap::new(),
+    dependencies: @immut/sorted_map.SortedMap::empty(),
     shutdown_requested: false,
     shutdown_requested_signal: @async.CondVar::Cond(),
   }
@@ -39,7 +39,7 @@ fn AppInst::on_close(self : AppInst) -> Unit {
     func()
   }
   guard self.close_hook.is_empty() else { panic() }
-  self.dependencies = @immut/sorted_map.SortedMap::new()
+  self.dependencies = @immut/sorted_map.SortedMap::empty()
 }
 
 ///|
