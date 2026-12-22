@@ -55,7 +55,7 @@ async fn resolve_static_resource(
         trailing_slash~,
         rewrite_trailing_slash_index~,
       )
-    Reader(read) => {
+    Reader(read) =>
       if read(request_path) is Some(content) {
         Content(request_path, content)
       } else if trailing_slash && rewrite_trailing_slash_index {
@@ -64,7 +64,6 @@ async fn resolve_static_resource(
       } else {
         Missing
       }
-    }
   }
 }
 
