@@ -21,7 +21,7 @@ async test "binary request body preserves invalid UTF-8" {
     let body = RequestBody::from_ready_stream(reader, group~)
     @test.assert_eq(body.binary(), content)
     try body.text() catch {
-      @utf8.Malformed(_) => ()
+      @utf8.Malformed::_ => ()
       err => raise err
     } noraise {
       _ => fail("expected malformed UTF-8")
