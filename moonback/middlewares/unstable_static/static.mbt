@@ -19,7 +19,11 @@ let default_missing_handler : @moonback.Handler = (_req, res) => {
 }
 
 ///|
-priv suberror HistoryFallback
+priv suberror HistoryFallback {
+  FallbackForbidden
+  FallbackFile(String)
+  FallbackContent(String, Bytes)
+}
 
 ///|
 fn strip_query_and_fragment(path : StringView) -> String {
@@ -173,18 +177,6 @@ async fn send_file(
 }
 
 ///|
-fn history_fallback_responder(
-  inner : @moonback.Responder,
-) -> @moonback.Responder {
-  (status, headers) => {
-    if status == 404 {
-      raise HistoryFallback
-    }
-    inner.respond(status~, headers~)
-  }
-}
-
-///|
 pub fn new(
   root~ : String,
   rewrite_trailing_slash_index~ : Bool = false,
@@ -203,6 +195,7 @@ fn static_middleware(
   rewrite_trailing_slash_index~ : Bool,
   history_fallback~ : String?,
 ) -> @moonback.Middleware {
+  let fallback = history_fallback.bind(normalize_relative_path)
   Middleware(next => {
     (req, res) => {
       guard req.meth is Get || req.meth is Head else {
@@ -230,33 +223,35 @@ fn static_middleware(
         Forbidden => res.send_void(status=403)
         Found(file_path) => send_file(req, res, file_path, on_missing=next)
         Content(path, content) => send_content(req, res, path, content)
-        Missing =>
-          if history_fallback is Some(fallback) &&
-            is_history_fallback_candidate(relative_path) {
-            guard normalize_relative_path(fallback) is Some(fallback_path) else {
-              next(req, res)
-              return
-            }
-            next(req, history_fallback_responder(res)) catch {
-              HistoryFallback =>
-                match
-                  resolve_static_resource(
-                    source,
-                    fallback_path,
-                    trailing_slash=false,
-                    rewrite_trailing_slash_index=false,
-                  ) {
-                  Missing => next(req, res)
-                  Forbidden => res.send_void(status=403)
-                  Found(file_path) => send_file(req, res, file_path)
-                  Content(path, content) =>
-                    send_content(req, res, path, content)
-                }
-              err => raise err
-            }
-          } else {
-            next(req, res)
+        Missing => {
+          guard fallback is Some(path) &&
+            is_history_fallback_candidate(relative_path) else {
+            return next(req, res)
           }
+          let responder : @moonback.Responder = (status, headers) => {
+            if status == 404 {
+              match
+                resolve_static_resource(
+                  source,
+                  path,
+                  trailing_slash=false,
+                  rewrite_trailing_slash_index=false,
+                ) {
+                Missing => ()
+                Forbidden => raise FallbackForbidden
+                Found(file) => raise FallbackFile(file)
+                Content(name, bytes) => raise FallbackContent(name, bytes)
+              }
+            }
+            res.respond(status~, headers~)
+          }
+          next(req, responder) catch {
+            FallbackForbidden => res.send_void(status=403)
+            FallbackFile(file) => send_file(req, res, file)
+            FallbackContent(name, bytes) => send_content(req, res, name, bytes)
+            err => raise err
+          }
+        }
       }
     }
   })
