@@ -1,6 +1,6 @@
 name = "moonbitlang/moonback"
 
-version = "0.9.0"
+version = "0.10.0"
 
 description = "A web backend framework for MoonBit"
 
