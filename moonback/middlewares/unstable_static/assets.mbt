@@ -1,7 +1,7 @@
 ///|
 priv enum StaticSource {
   Directory(String)
-  Assets(Map[String, Bytes])
+  Reader(async (String) -> Bytes?)
 }
 
 ///|
@@ -16,8 +16,25 @@ pub fn from_assets(
   rewrite_trailing_slash_index~ : Bool = false,
   history_fallback~ : String? = None,
 ) -> @moonback.Middleware {
+  let files = assets.copy()
+  from_reader(
+    path => files.get("/" + path),
+    rewrite_trailing_slash_index~,
+    history_fallback~,
+  )
+}
+
+///|
+/// Serve resources by decoded, normalized relative path (`""` for the root).
+/// Return `None` for a missing resource. Reader errors propagate to the caller.
+/// Directory indexes and history fallback use the same reader.
+pub fn from_reader(
+  reader : async (String) -> Bytes?,
+  rewrite_trailing_slash_index~ : Bool = false,
+  history_fallback~ : String? = None,
+) -> @moonback.Middleware {
   static_middleware(
-    Assets(assets.copy()),
+    Reader(reader),
     rewrite_trailing_slash_index~,
     history_fallback~,
   )
@@ -38,13 +55,12 @@ async fn resolve_static_resource(
         trailing_slash~,
         rewrite_trailing_slash_index~,
       )
-    Assets(files) => {
-      let path = "/" + request_path
-      if files.get(path) is Some(content) {
-        Content(path, content)
+    Reader(read) => {
+      if read(request_path) is Some(content) {
+        Content(request_path, content)
       } else if trailing_slash && rewrite_trailing_slash_index {
-        let index = join_path(path, "index.html")
-        files.get(index).map_or(Missing, content => Content(index, content))
+        let index = join_path(request_path, "index.html")
+        read(index).map_or(Missing, content => Content(index, content))
       } else {
         Missing
       }
